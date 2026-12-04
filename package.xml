@@ -10,10 +10,10 @@
   <email>tom@ctors.net</email>
   <active>yes</active>
  </lead>
- <date>2023-11-22</date>
+ <date>2026-12-03</date>
  <version>
-  <release>2.1.2</release>
-  <api>2.1.2</api>
+  <release>2.2.0</release>
+  <api>2.2.0</api>
  </version>
  <stability>
   <release>stable</release>
@@ -21,7 +21,8 @@
  </stability>
  <license uri="https://github.com/tvlooy/php-pledge/blob/master/LICENSE">ISC License</license>
  <notes>
-   - rename ini settings
+   - improve robustness of INI parsing and error handling
+   - override sapi_module.activate to apply pledge/unveil before request parsing
  </notes>
  <contents>
   <dir name="/">
@@ -37,6 +38,15 @@
     <file name="unveil_pledge.phpt" role="test" />
     <file name="unveil_readonly.phpt" role="test" />
     <file name="reflection.phpt" role="test" />
+
+    <file name="unveil_lock.phpt" role="test" />
+    <file name="unveil_enoent.phpt" role="test" />
+    <file name="unveil_einval.phpt" role="test" />
+    <file name="ini_pledge_promises.phpt" role="test" />
+    <file name="ini_unveil.phpt" role="test" />
+    <file name="pledge_null_args.phpt" role="test" />
+    <file name="pledge_execpromises.phpt" role="test" />
+    <file name="exception_hierarchy.phpt" role="test" />
    </dir>
    <file name="LICENSE" role="doc" />
    <file name="README.md" role="doc" />
@@ -58,6 +68,21 @@
  <providesextension>pledge</providesextension>
  <extsrcrelease></extsrcrelease>
  <changelog>
+  <release>
+   <date>2023-11-22</date>
+   <version>
+    <release>2.1.2</release>
+    <api>2.1.2</api>
+   </version>
+   <stability>
+    <release>stable</release>
+    <api>stable</api>
+   </stability>
+   <license uri="https://github.com/tvlooy/php-pledge/blob/master/LICENSE">ISC License</license>
+   <notes>
+     - rename ini settings
+   </notes>
+  </release>
   <release>
    <date>2023-11-21</date>
    <version>

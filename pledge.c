@@ -3,9 +3,11 @@
 /* Needed for OpenBSD pledge/unveil */
 #include <unistd.h>
 #include <errno.h>
+#include <string.h>
 
 /* Include PHP API */
 #include "php.h"
+#include "SAPI.h"
 #include "ext/standard/info.h"
 #include "ext/spl/spl_exceptions.h"
 #include "Zend/zend_exceptions.h"
@@ -13,9 +15,11 @@
 /* This module's header file */
 #include "php_pledge.h"
 
-/* for exceptional circumstances */
-zend_class_entry *pledge_exception_ce;
-zend_class_entry *unveil_exception_ce;
+static zend_class_entry *pledge_exception_ce;
+static zend_class_entry *unveil_exception_ce;
+
+static int (*orig_sapi_activate)(void) = NULL;
+static int ini_pledges_activated = 0;
 
 /* provide info for the reflection API */
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_pledge, 0, 0, _IS_BOOL, 0)
@@ -29,7 +33,7 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_unveil, 0, 0, _IS_BOOL, 0)
 ZEND_END_ARG_INFO();
 
 /* define the function we want to add */
-zend_function_entry pledge_functions[] = {
+const zend_function_entry pledge_functions[] = {
     PHP_FE(pledge, arginfo_pledge)
     PHP_FE(unveil, arginfo_unveil)
     PHP_FE_END
@@ -43,7 +47,7 @@ PHP_INI_BEGIN()
 PHP_INI_END()
 
 /* create exception classes */
-void init_exceptions() {
+static void init_exceptions(void) {
     zend_class_entry ce_pe;
     INIT_CLASS_ENTRY(ce_pe, "PledgeException", NULL);
     pledge_exception_ce = zend_register_internal_class_ex(&ce_pe, spl_ce_RuntimeException);
@@ -54,84 +58,96 @@ void init_exceptions() {
 }
 
 /* use the unveil ini value to initialize the runtime */
-int init_unveil_ini() {
+static int init_unveil_ini(void) {
     char *unveil_ini;
+    char *copy;
+    char *saveptr;
+    char *directive;
 
     unveil_ini = INI_STR("openbsd.unveil");
 
-    if (unveil_ini != NULL) {
-        char *unveil_directive = strtok(unveil_ini, ",");
-        char *path;
-        char *permissions;
-
-        while (unveil_directive != NULL) {
-            path = malloc(strlen(unveil_directive) + 1);
-            permissions = malloc(strlen(unveil_directive) + 1);
-
-            if (sscanf(unveil_directive, "%[^:]:%s", path, permissions) != 2) {
-                zend_error(E_ERROR, "Error parsing unveil directive: \"%s\"\n", unveil_directive);
-
-                return 1;
-            }
-
-            /* disallow future unveil calls, also stop parsing the rest of the config */
-            if (strcmp(path, "null") == 0 && strcmp(permissions, "null") == 0) {
-                free(path);
-                free(permissions);
-
-                if (unveil(NULL, NULL) != 0) {
-                    zend_error(E_ERROR, "Call to unveil(NULL, NULL) to disallow future unveil calls failed");
-
-                    return 1;
-                }
-
-                return 0;
-            }
-
-            if (unveil(path, permissions) != 0) {
-                switch (errno) {
-                    case E2BIG:
-                        zend_error(E_ERROR, "The addition of path would exceed the per-process limit for unveiled paths");
-                        break;
-                    case EFAULT:
-                        zend_error(E_ERROR, "path or permissions points outside the process's allocated address space");
-                        break;
-                    case ENOENT:
-                        zend_error(E_ERROR, "A directory in path did not exist");
-                        break;
-                    case EINVAL:
-                        zend_error(E_ERROR, "An invalid value of permissions was used");
-                        break;
-                    case EPERM:
-                        zend_error(E_ERROR, "An attempt to increase permissions was made, or the path was not accessible, or unveil() was called after locking");
-                        break;
-                    default:
-                        zend_error(E_ERROR, "Unveil error (%d)", errno);
-                }
-
-                free(path);
-                free(permissions);
-
-                return 1;
-            }
-
-            free(path);
-            free(permissions);
-
-            unveil_directive = strtok(NULL, ",");
-        }
+    if (unveil_ini == NULL || unveil_ini[0] == '\0') {
+        return 0;
     }
+
+    copy = strdup(unveil_ini);
+    if (copy == NULL) {
+        zend_error(E_ERROR, "Failed to allocate memory for unveil configuration");
+        return 1;
+    }
+
+    directive = strtok_r(copy, ",", &saveptr);
+
+    while (directive != NULL) {
+        char *colon = strchr(directive, ':');
+
+        if (colon == NULL || colon == directive) {
+            zend_error(E_ERROR, "Error parsing unveil directive: \"%s\"", directive);
+            free(copy);
+            return 1;
+        }
+
+        *colon = '\0';
+        char *path = directive;
+        char *permissions = colon + 1;
+
+        if (strcmp(path, "null") == 0 && strcmp(permissions, "null") == 0) {
+            free(copy);
+
+            if (unveil(NULL, NULL) != 0) {
+                zend_error(E_ERROR, "Call to unveil(NULL, NULL) to disallow future unveil calls failed");
+                return 1;
+            }
+
+            return 0;
+        }
+
+        if (unveil(path, permissions) != 0) {
+            int err = errno;
+            free(copy);
+
+            switch (err) {
+                case E2BIG:
+                    zend_error(E_ERROR, "The addition of path would exceed the per-process limit for unveiled paths");
+                    break;
+                case EFAULT:
+                    zend_error(E_ERROR, "path or permissions points outside the process's allocated address space");
+                    break;
+                case ENOENT:
+                    zend_error(E_ERROR, "A directory in path did not exist");
+                    break;
+                case EINVAL:
+                    zend_error(E_ERROR, "An invalid value of permissions was used");
+                    break;
+                case EPERM:
+                    zend_error(E_ERROR, "An attempt to increase permissions was made, or the path was not accessible, or unveil() was called after locking");
+                    break;
+                default:
+                    zend_error(E_ERROR, "Unveil error (%d)", err);
+            }
+
+            return 1;
+        }
+
+        directive = strtok_r(NULL, ",", &saveptr);
+    }
+
+    free(copy);
 
     return 0;
 }
 
 /* use the pledge ini values to initialize the runtime */
-int init_pledge_ini() {
+static int init_pledge_ini(void) {
     char *pledge_promises_ini;
     char *pledge_execpromises_ini;
 
     pledge_promises_ini = INI_STR("openbsd.pledge_promises");
     pledge_execpromises_ini = INI_STR("openbsd.pledge_execpromises");
+
+    if (pledge_promises_ini == NULL && pledge_execpromises_ini == NULL) {
+        return 0;
+    }
 
     if (pledge(pledge_promises_ini, pledge_execpromises_ini) != 0) {
         switch (errno) {
@@ -154,23 +170,32 @@ int init_pledge_ini() {
     return 0;
 }
 
+static int pledge_sapi_activate(void) {
+    if (!ini_pledges_activated) {
+        if (init_unveil_ini() != 0) {
+            return FAILURE;
+        }
+        if (init_pledge_ini() != 0) {
+            return FAILURE;
+        }
+        ini_pledges_activated = 1;
+    }
+
+    if (orig_sapi_activate) {
+        return orig_sapi_activate();
+    }
+
+    return SUCCESS;
+}
+
 /* module init */
 PHP_MINIT_FUNCTION(pledge) {
     REGISTER_INI_ENTRIES();
 
     init_exceptions();
 
-    return SUCCESS;
-}
-
-/* runtime init */
-PHP_RINIT_FUNCTION(pledge) {
-    if (init_unveil_ini() != 0) {
-        return FAILURE;
-    }
-    if (init_pledge_ini() != 0) {
-        return FAILURE;
-    }
+    orig_sapi_activate = sapi_module.activate;
+    sapi_module.activate = pledge_sapi_activate;
 
     return SUCCESS;
 }
@@ -197,8 +222,8 @@ zend_module_entry pledge_module_entry = {
     PHP_PLEDGE_EXTNAME,
     pledge_functions,       /* Function entries */
     PHP_MINIT(pledge),      /* Module init */
-    NULL,                   /* Module shutdown */
-    PHP_RINIT(pledge),      /* Request init */
+    PHP_MSHUTDOWN(pledge),  /* Module shutdown */
+    NULL,                   /* Request init */
     NULL,                   /* Request shutdown */
     PHP_MINFO(pledge),      /* Module information */
     PHP_PLEDGE_VERSION,
@@ -274,7 +299,7 @@ PHP_FUNCTION(unveil) {
     if (unveil(path, permissions) == 0) {
         RETURN_TRUE;
     }
-    
+
     switch (errno) {
         case E2BIG:
             zend_throw_exception(

@@ -6,6 +6,6 @@ pledge('stdio');
 exec('ls');
 ?>
 --EXPECTF--
-Abort trap (core dumped) 
+Abort trap%s
 
 Termsig=6

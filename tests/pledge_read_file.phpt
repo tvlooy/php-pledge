@@ -8,9 +8,9 @@ file_get_contents(__FILE__);
 var_dump(pledge('stdio'));
 file_get_contents(__FILE__);
 ?>
---EXPECT--
+--EXPECTF--
 bool(true)
 bool(true)
-Abort trap (core dumped) 
+Abort trap%s
 
 Termsig=6

@@ -8,9 +8,9 @@ socket_create(AF_UNIX, SOCK_STREAM, 0);
 var_dump(pledge('stdio'));
 socket_create(AF_UNIX, SOCK_STREAM, 0);
 ?>
---EXPECT--
+--EXPECTF--
 bool(true)
 bool(true)
-Abort trap (core dumped) 
+Abort trap%s
 
 Termsig=6

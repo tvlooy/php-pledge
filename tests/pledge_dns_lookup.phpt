@@ -14,10 +14,10 @@ echo gethostbyname('openbsd.org');
 var_dump(pledge('stdio'));
 gethostbyname('openbsd.org');
 ?>
---EXPECT--
+--EXPECTF--
 bool(true)
 bool(true)
 openbsd.orgbool(true)
-Abort trap (core dumped) 
+Abort trap%s
 
 Termsig=6

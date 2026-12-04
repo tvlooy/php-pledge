@@ -7,6 +7,6 @@ unveil(__DIR__, 'r');
 ?>
 --EXPECTF--
 bool(true)
-Abort trap (core dumped) 
+Abort trap%s
 
 Termsig=6
