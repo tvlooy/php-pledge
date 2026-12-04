@@ -18,7 +18,8 @@
 static zend_class_entry *pledge_exception_ce;
 static zend_class_entry *unveil_exception_ce;
 
-static int (*orig_sapi_activate)(void) = NULL;
+static int (*orig_pre_request_init)(void) = NULL;
+static int hook_installed = 0;
 static int ini_pledges_activated = 0;
 
 /* provide info for the reflection API */
@@ -170,7 +171,7 @@ static int init_pledge_ini(void) {
     return 0;
 }
 
-static int pledge_sapi_activate(void) {
+static int pledge_pre_request_init(void) {
     if (!ini_pledges_activated) {
         if (init_unveil_ini() != 0) {
             return FAILURE;
@@ -181,8 +182,26 @@ static int pledge_sapi_activate(void) {
         ini_pledges_activated = 1;
     }
 
-    if (orig_sapi_activate) {
-        return orig_sapi_activate();
+    if (orig_pre_request_init) {
+        return orig_pre_request_init();
+    }
+
+    return SUCCESS;
+}
+
+PHP_RINIT_FUNCTION(pledge) {
+    if (hook_installed) {
+        return SUCCESS;
+    }
+
+    if (!ini_pledges_activated) {
+        if (init_unveil_ini() != 0) {
+            return FAILURE;
+        }
+        if (init_pledge_ini() != 0) {
+            return FAILURE;
+        }
+        ini_pledges_activated = 1;
     }
 
     return SUCCESS;
@@ -194,8 +213,11 @@ PHP_MINIT_FUNCTION(pledge) {
 
     init_exceptions();
 
-    orig_sapi_activate = sapi_module.activate;
-    sapi_module.activate = pledge_sapi_activate;
+#if PHP_VERSION_ID >= 80500
+    orig_pre_request_init = sapi_module.pre_request_init;
+    sapi_module.pre_request_init = pledge_pre_request_init;
+    hook_installed = 1;
+#endif
 
     return SUCCESS;
 }
@@ -223,7 +245,7 @@ zend_module_entry pledge_module_entry = {
     pledge_functions,       /* Function entries */
     PHP_MINIT(pledge),      /* Module init */
     PHP_MSHUTDOWN(pledge),  /* Module shutdown */
-    NULL,                   /* Request init */
+    PHP_RINIT(pledge),      /* Request init */
     NULL,                   /* Request shutdown */
     PHP_MINFO(pledge),      /* Module information */
     PHP_PLEDGE_VERSION,

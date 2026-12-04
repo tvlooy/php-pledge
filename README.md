@@ -15,7 +15,7 @@ permanent: once applied, they can only be made stricter, never relaxed.
 
 ## INI activation
 
-The extension overrides `sapi_module.activate` to apply INI-based
+The extension overrides `sapi_module.pre_request_init` to apply INI-based
 pledge/unveil once, before the SAPI processes the request. This runs before
 POST data, cookies, and file uploads are read — protecting the request
 parsing code itself.
