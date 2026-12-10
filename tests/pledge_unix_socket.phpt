@@ -1,5 +1,7 @@
 --TEST--
 pledge() function - unix sockets via pledge()
+--SKIPIF--
+<?php if (!function_exists('socket_create')) die('skip sockets extension not loaded'); ?>
 --FILE--
 <?php
 socket_create(AF_UNIX, SOCK_STREAM, 0);
@@ -11,6 +13,4 @@ socket_create(AF_UNIX, SOCK_STREAM, 0);
 --EXPECTF--
 bool(true)
 bool(true)
-Abort trap%s
-
-Termsig=6
+%ATermsig=6

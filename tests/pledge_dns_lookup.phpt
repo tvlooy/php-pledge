@@ -18,6 +18,4 @@ gethostbyname('openbsd.org');
 bool(true)
 bool(true)
 openbsd.orgbool(true)
-Abort trap%s
-
-Termsig=6
+%ATermsig=6

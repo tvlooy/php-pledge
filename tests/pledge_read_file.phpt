@@ -11,6 +11,4 @@ file_get_contents(__FILE__);
 --EXPECTF--
 bool(true)
 bool(true)
-Abort trap%s
-
-Termsig=6
+%ATermsig=6

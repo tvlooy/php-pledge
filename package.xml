@@ -10,10 +10,10 @@
   <email>tom@ctors.net</email>
   <active>yes</active>
  </lead>
- <date>2026-12-04</date>
+ <date>2026-12-10</date>
  <version>
-  <release>2.3.0</release>
-  <api>2.3.0</api>
+  <release>2.4.0</release>
+  <api>2.4.0</api>
  </version>
  <stability>
   <release>stable</release>
@@ -21,8 +21,8 @@
  </stability>
  <license uri="https://github.com/tvlooy/php-pledge/blob/master/LICENSE">ISC License</license>
  <notes>
-   - override sapi_module.pre_request_init (PHP &gt;= 8.5) to apply pledge/unveil before request parsing
-   - fall back to RINIT activation on older versions
+   - use child_init_func hook on PHP &gt;= 8.7 to apply pledge/unveil after fork
+   - add PIE support (composer.json)
  </notes>
  <contents>
   <dir name="/">
@@ -38,7 +38,6 @@
     <file name="unveil_pledge.phpt" role="test" />
     <file name="unveil_readonly.phpt" role="test" />
     <file name="reflection.phpt" role="test" />
-
     <file name="unveil_lock.phpt" role="test" />
     <file name="unveil_enoent.phpt" role="test" />
     <file name="unveil_einval.phpt" role="test" />
@@ -50,6 +49,7 @@
    </dir>
    <file name="LICENSE" role="doc" />
    <file name="README.md" role="doc" />
+   <file name="composer.json" role="src" />
    <file name="config.m4" role="src" />
    <file name="php_pledge.h" role="src" />
    <file name="pledge.c" role="src" />
@@ -68,6 +68,22 @@
  <providesextension>pledge</providesextension>
  <extsrcrelease></extsrcrelease>
  <changelog>
+  <release>
+   <date>2026-12-04</date>
+   <version>
+    <release>2.3.0</release>
+    <api>2.3.0</api>
+   </version>
+   <stability>
+    <release>stable</release>
+    <api>stable</api>
+   </stability>
+   <license uri="https://github.com/tvlooy/php-pledge/blob/master/LICENSE">ISC License</license>
+   <notes>
+     - override sapi_module.pre_request_init (PHP &gt;= 8.5) to apply pledge/unveil before request parsing
+     - fall back to RINIT activation on older versions
+   </notes>
+  </release>
   <release>
    <date>2026-12-03</date>
    <version>
@@ -207,4 +223,3 @@
   </release>
  </changelog>
 </package>
-

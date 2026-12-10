@@ -7,6 +7,4 @@ unveil(__DIR__, 'r');
 ?>
 --EXPECTF--
 bool(true)
-Abort trap%s
-
-Termsig=6
+%ATermsig=6

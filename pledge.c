@@ -7,6 +7,7 @@
 
 /* Include PHP API */
 #include "php.h"
+#include "php_ini.h"
 #include "SAPI.h"
 #include "ext/standard/info.h"
 #include "ext/spl/spl_exceptions.h"
@@ -18,8 +19,9 @@
 static zend_class_entry *pledge_exception_ce;
 static zend_class_entry *unveil_exception_ce;
 
+#if PHP_VERSION_ID >= 80500 && PHP_VERSION_ID < 80700
 static int (*orig_pre_request_init)(void) = NULL;
-static int hook_installed = 0;
+#endif
 static int ini_pledges_activated = 0;
 
 /* provide info for the reflection API */
@@ -60,12 +62,12 @@ static void init_exceptions(void) {
 
 /* use the unveil ini value to initialize the runtime */
 static int init_unveil_ini(void) {
-    char *unveil_ini;
+    const char *unveil_ini;
     char *copy;
     char *saveptr;
     char *directive;
 
-    unveil_ini = INI_STR("openbsd.unveil");
+    unveil_ini = zend_ini_string_literal("openbsd.unveil");
 
     if (unveil_ini == NULL || unveil_ini[0] == '\0') {
         return 0;
@@ -140,17 +142,21 @@ static int init_unveil_ini(void) {
 
 /* use the pledge ini values to initialize the runtime */
 static int init_pledge_ini(void) {
-    char *pledge_promises_ini;
-    char *pledge_execpromises_ini;
+    const char *pledge_promises_ini;
+    const char *pledge_execpromises_ini;
 
-    pledge_promises_ini = INI_STR("openbsd.pledge_promises");
-    pledge_execpromises_ini = INI_STR("openbsd.pledge_execpromises");
+    pledge_promises_ini = zend_ini_string_literal("openbsd.pledge_promises");
+    pledge_execpromises_ini = zend_ini_string_literal("openbsd.pledge_execpromises");
 
-    if (pledge_promises_ini == NULL && pledge_execpromises_ini == NULL) {
+    if ((!pledge_promises_ini || pledge_promises_ini[0] == '\0') &&
+        (!pledge_execpromises_ini || pledge_execpromises_ini[0] == '\0')) {
         return 0;
     }
 
-    if (pledge(pledge_promises_ini, pledge_execpromises_ini) != 0) {
+    if (pledge(
+        pledge_promises_ini && pledge_promises_ini[0] ? pledge_promises_ini : NULL,
+        pledge_execpromises_ini && pledge_execpromises_ini[0] ? pledge_execpromises_ini : NULL
+    ) != 0) {
         switch (errno) {
             case EFAULT:
                 zend_error(E_ERROR, "promises or execpromises points outside the process's allocated address space");
@@ -171,6 +177,7 @@ static int init_pledge_ini(void) {
     return 0;
 }
 
+#if PHP_VERSION_ID >= 80500 && PHP_VERSION_ID < 80700
 static int pledge_pre_request_init(void) {
     if (!ini_pledges_activated) {
         if (init_unveil_ini() != 0) {
@@ -188,12 +195,15 @@ static int pledge_pre_request_init(void) {
 
     return SUCCESS;
 }
+#elif PHP_VERSION_ID >= 80700
+PHP_CINIT_FUNCTION(pledge) {
+    init_unveil_ini();
+    init_pledge_ini();
+    ini_pledges_activated = 1;
+}
+#endif
 
 PHP_RINIT_FUNCTION(pledge) {
-    if (hook_installed) {
-        return SUCCESS;
-    }
-
     if (!ini_pledges_activated) {
         if (init_unveil_ini() != 0) {
             return FAILURE;
@@ -213,10 +223,9 @@ PHP_MINIT_FUNCTION(pledge) {
 
     init_exceptions();
 
-#if PHP_VERSION_ID >= 80500
+#if PHP_VERSION_ID >= 80500 && PHP_VERSION_ID < 80700
     orig_pre_request_init = sapi_module.pre_request_init;
     sapi_module.pre_request_init = pledge_pre_request_init;
-    hook_installed = 1;
 #endif
 
     return SUCCESS;
@@ -250,6 +259,9 @@ zend_module_entry pledge_module_entry = {
     PHP_MINFO(pledge),      /* Module information */
     PHP_PLEDGE_VERSION,
     STANDARD_MODULE_PROPERTIES
+#if PHP_VERSION_ID >= 80700
+    , .child_init_func = PHP_CINIT(pledge)
+#endif
 };
 
 /* install module */

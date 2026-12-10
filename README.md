@@ -15,18 +15,16 @@ permanent: once applied, they can only be made stricter, never relaxed.
 
 ## INI activation
 
-The extension overrides `sapi_module.pre_request_init` to apply INI-based
-pledge/unveil once, before the SAPI processes the request. This runs before
-POST data, cookies, and file uploads are read — protecting the request
-parsing code itself.
+On PHP >= 8.7, the extension uses the `child_init_func` hook to apply
+INI-based pledge/unveil once per worker process, right after fork.
+
+On PHP 8.5–8.6, it overrides `sapi_module.pre_request_init` to apply them
+once, before POST data, cookies, and file uploads are read.
+
+On older versions, or when neither hook has run (e.g. CLI), activation
+happens in RINIT on the first request.
 
 The `pledge()` and `unveil()` PHP functions always work on any PHP version.
-
-**TODO:** PHP 8.7 adds a proper `child_init` callback to `sapi_module_struct`
-([php/php-src@b9cf5d8](https://github.com/php/php-src/commit/b9cf5d8151a62a16a2803b30eea49bc313e71931)).
-We should implement this callback in php-pledge for 8.7+ to activate
-pledge/unveil once per worker process after fork, before any request is
-accepted.
 
 ## INI directives
 

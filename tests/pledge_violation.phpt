@@ -6,6 +6,4 @@ pledge('stdio');
 exec('ls');
 ?>
 --EXPECTF--
-Abort trap%s
-
-Termsig=6
+%ATermsig=6

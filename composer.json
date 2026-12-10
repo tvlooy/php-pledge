@@ -1,0 +1,29 @@
+{
+    "name": "tvlooy/php-pledge",
+    "type": "php-ext",
+    "license": "ISC",
+    "description": "OpenBSD pledge and unveil support for PHP",
+    "homepage": "https://github.com/tvlooy/php-pledge",
+    "authors": [
+        {
+            "name": "Tom Van Looy",
+            "email": "tom@ctors.net"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/tvlooy/php-pledge/issues",
+        "source": "https://github.com/tvlooy/php-pledge"
+    },
+    "require": {
+        "php": ">=7.0.0"
+    },
+    "php-ext": {
+        "extension-name": "pledge",
+        "configure-options": [
+            {
+                "name": "enable-pledge",
+                "description": "Enable pledge/unveil"
+            }
+        ]
+    }
+}
