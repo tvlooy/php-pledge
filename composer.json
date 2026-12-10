@@ -1,5 +1,5 @@
 {
-    "name": "tvlooy/php-pledge",
+    "name": "ctors/pledge",
     "type": "php-ext",
     "license": "ISC",
     "description": "OpenBSD pledge and unveil support for PHP",
